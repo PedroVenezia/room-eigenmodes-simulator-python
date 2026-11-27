@@ -1,0 +1,147 @@
+# Room Eigenmodes Simulator (Python)
+
+Calculadora de **modos propios (autofrecuencias) de salas**, de código
+abierto y multiplataforma (macOS, Windows, Linux), a partir de un modelo 3D
+exportado como `.stl` (por ejemplo, desde SketchUp).
+
+No depende de ningún software ni licencia comercial: usa únicamente
+librerías de código abierto (FEM, mallado y visualización).
+
+## Origen y créditos
+
+Este proyecto es una reimplementación independiente, en Python, de la idea
+y el modelo físico del **Room Eigenmodes Simulator** original, desarrollado
+por **Agustín Ylio Arias** con el Application Builder de **COMSOL
+Multiphysics®** v5.6:
+
+- Repositorio original: https://github.com/Ylio7/room_eigenmodes_simulator
+- Contacto: [agustin.arias@outlook.com](mailto:agustin.arias@outlook.com) · [LinkedIn](https://www.linkedin.com/in/agustin-ylio-arias/)
+
+La app original requiere Windows (usa el runtime de COMSOL Multiphysics®,
+sin versión para macOS). Este proyecto resuelve el mismo problema físico
+(autovalores acústicos de Helmholtz con paredes rígidas) con herramientas
+100% open source, para poder correrlo nativamente en macOS y Linux además
+de Windows. No reutiliza código ni assets de COMSOL; toda la implementación
+de este repositorio es nueva.
+
+## ¿Qué calcula?
+
+Resuelve el problema de autovalores de Helmholtz con paredes rígidas
+(condición de Neumann, `dp/dn = 0`), el mismo modelo físico usado para
+calcular los modos propios acústicos de un recinto:
+
+```
+∇²p + k²p = 0        dentro del volumen de la sala
+∂p/∂n = 0             en todas las paredes (rígidas, sin perdidas)
+```
+
+La validez del cálculo fue verificada comparando los resultados contra la
+fórmula analítica de modos de una sala rectangular (ver
+[tests/test_box_validation.py](tests/test_box_validation.py)), con un error
+relativo menor al 2% para los primeros modos.
+
+## Funcionalidades
+
+- Importar geometría (`.stl`; también `.step`/`.stp`/`.brep`).
+- Reparación automática de la superficie (huecos, auto-intersecciones,
+  superficies coincidentes típicas de exportaciones de SketchUp) y
+  generación de malla volumétrica tetraédrica, con control de resolución.
+- Cálculo de las autofrecuencias de la sala: por cantidad mínima de modos,
+  o bien **todos los modos hasta una frecuencia de corte** (por ejemplo,
+  hasta 250 Hz).
+- Visualización 3D interactiva del mapa de presión (azul = mínimo,
+  blanco = nodo/cancelación, rojo = máximo) con isocurvas, por modo.
+- Exportación de la tabla de frecuencias a `.txt`.
+- Generación automática de un reporte PDF con la tabla de frecuencias y
+  una imagen 3D del mapa de presión de **cada** modo calculado, pensado
+  para poder ajustar el diseño acústico (ubicación de absorbentes/
+  difusores) según las zonas de presión/velocidad de cada modo.
+
+### Todavía no incluido
+
+- Reproductor de tono puro por modo.
+- Herramienta de "Contornos" para ocultar caras e inspeccionar el interior.
+- Cálculo de frecuencia de Schroeder y hoja de análisis según criterio de
+  Bonello.
+- Importación directa de `.dwg`/`.dxf`.
+
+## Instalación
+
+Requiere Python 3.10 o superior.
+
+**Opción rápida (macOS/Linux):**
+
+```bash
+./run.sh
+```
+
+Este script crea el entorno virtual, instala las dependencias (solo la
+primera vez, puede tardar unos minutos) y abre la aplicación.
+
+**Opción manual:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate   # En Windows: .venv\Scripts\activate
+pip install --upgrade pip
+pip install -r requirements.txt
+python3 main.py
+```
+
+## Uso
+
+Al abrir la aplicación:
+
+1. **Importar modelo**: seleccionar el archivo `.stl` exportado desde
+   SketchUp (agrupar todas las caras de la sala en un único sólido cerrado
+   antes de exportar).
+2. Elegir la **resolución de malla** (Baja/Normal/Alta/Muy alta).
+3. Ajustar **cantidad mínima de frecuencias**, **calcular desde (Hz)** y,
+   opcionalmente, **calcular todos los modos hasta (Hz)**, y presionar
+   **Calcular**.
+4. Seleccionar cualquier fila de la tabla de resultados para visualizar el
+   mapa de presión de ese modo en el panel 3D (rotar/zoom con el mouse).
+5. **Exportar tabla** guarda las frecuencias en un `.txt`.
+6. **Generar reporte** produce un PDF con la tabla y una imagen 3D por cada
+   modo calculado.
+
+## Tests
+
+```bash
+pip install pytest
+pytest tests/ -v
+```
+
+Los tests generan una caja rectangular de prueba y comparan los modos
+calculados contra la fórmula analítica cerrada para una sala rectangular.
+
+## Notas sobre modelos complejos (muebles, molduras, etc.)
+
+Los modelos reales exportados desde SketchUp suelen tener superficies
+coincidentes entre grupos (paredes/piso/techo/muebles) y pequeñas
+auto-intersecciones. Por eso la geometría se repara automáticamente
+(`pymeshfix`) antes de generar la malla volumétrica (`tetgen`). Si un
+modelo falla al importarse, revisar en SketchUp que todas las caras estén
+agrupadas en un único sólido cerrado (clic derecho > Entity Information
+debe mostrar un volumen, no "undefined").
+
+## Estructura del proyecto
+
+```
+main.py                     Punto de entrada (lanza la GUI)
+requirements.txt
+roommodes/
+  geometry.py               Importación STL + reparación + malla tetraédrica
+  solver.py                 Ensamblado FEM + autovalores (modos propios)
+  visualize.py              Renderizado 3D (PyVista) del mapa de presión
+  report.py                 Generación de reporte PDF
+  export.py                 Exportación de tabla de frecuencias
+  gui.py                    Interfaz gráfica (PySide6 + PyVista)
+tests/
+  test_box_validation.py    Validación contra la fórmula analítica
+```
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE). No incluye ningún archivo, código ni asset del
+proyecto original en COMSOL Multiphysics®.
