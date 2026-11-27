@@ -181,6 +181,7 @@ class MainWindow(QMainWindow):
         self.result: SolveResult | None = None
         self.grid = None
         self.current_path: str | None = None
+        self._current_mode: ModeResult | None = None
 
         self._build_ui()
         self.statusBar().showMessage("Listo. Importe un modelo para comenzar.")
@@ -255,6 +256,11 @@ class MainWindow(QMainWindow):
         self.table.itemSelectionChanged.connect(self.on_mode_selected)
         results_layout.addWidget(self.table)
 
+        self.clip_plane_check = QCheckBox("Plano de corte interactivo (ver interior)")
+        self.clip_plane_check.setChecked(False)
+        self.clip_plane_check.toggled.connect(self.on_clip_plane_toggled)
+        results_layout.addWidget(self.clip_plane_check)
+
         export_row = QHBoxLayout()
         self.export_button = QPushButton("Exportar tabla")
         self.export_button.clicked.connect(self.on_export_table)
@@ -319,6 +325,7 @@ class MainWindow(QMainWindow):
         self.mesh = mesh
         self.grid = build_grid(mesh)
         self.result = None
+        self._current_mode = None
         self.table.setRowCount(0)
         self.export_button.setEnabled(False)
         self.report_button.setEnabled(False)
@@ -327,9 +334,21 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             f"Malla generada: {mesh.n_nodes} nodos, {mesh.n_tets} tetraedros."
         )
+        self._render_geometry_preview()
+
+    def _render_geometry_preview(self):
+        self.plotter.clear_plane_widgets()
         self.plotter.clear()
-        surface = self.grid.extract_surface(algorithm="dataset_surface")
-        self.plotter.add_mesh(surface, color="lightgray", show_edges=True)
+        if self.clip_plane_check.isChecked():
+            self.plotter.add_mesh_clip_plane(
+                self.grid,
+                color="lightgray",
+                show_edges=True,
+                crinkle=False,
+            )
+        else:
+            surface = self.grid.extract_surface(algorithm="dataset_surface")
+            self.plotter.add_mesh(surface, color="lightgray", show_edges=True)
         self.plotter.reset_camera()
 
     def on_mesh_failed(self, message: str):
@@ -387,27 +406,47 @@ class MainWindow(QMainWindow):
         self._plot_mode(mode)
 
     def _plot_mode(self, mode: ModeResult):
+        self._current_mode = mode
+        self.plotter.clear_plane_widgets()
         self.plotter.clear()
         grid = self.grid.copy()
         grid.point_data["pressure"] = normalized_pressure(mode)
-        surface = grid.extract_surface(algorithm="dataset_surface")
-        self.plotter.add_mesh(
-            surface,
-            scalars="pressure",
-            cmap=PRESSURE_CMAP,
-            clim=(-1.0, 1.0),
-            show_scalar_bar=True,
-        )
-        try:
-            contours = surface.contour(isosurfaces=20, scalars="pressure")
-            if contours.n_points:
-                self.plotter.add_mesh(contours, color="black", line_width=1.0)
-        except ValueError:
-            pass
+
+        if self.clip_plane_check.isChecked():
+            self.plotter.add_mesh_clip_plane(
+                grid,
+                scalars="pressure",
+                cmap=PRESSURE_CMAP,
+                clim=(-1.0, 1.0),
+                show_scalar_bar=True,
+                crinkle=False,
+            )
+        else:
+            surface = grid.extract_surface(algorithm="dataset_surface")
+            self.plotter.add_mesh(
+                surface,
+                scalars="pressure",
+                cmap=PRESSURE_CMAP,
+                clim=(-1.0, 1.0),
+                show_scalar_bar=True,
+            )
+            try:
+                contours = surface.contour(isosurfaces=20, scalars="pressure")
+                if contours.n_points:
+                    self.plotter.add_mesh(contours, color="black", line_width=1.0)
+            except ValueError:
+                pass
+
         self.plotter.add_text(
             f"Modo {mode.index}: {mode.frequency_hz:.2f} Hz", font_size=12
         )
         self.plotter.reset_camera()
+
+    def on_clip_plane_toggled(self, _checked: bool):
+        if self._current_mode is not None:
+            self._plot_mode(self._current_mode)
+        elif self.grid is not None:
+            self._render_geometry_preview()
 
     def on_export_table(self):
         if self.result is None:

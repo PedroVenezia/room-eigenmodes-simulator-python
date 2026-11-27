@@ -51,6 +51,9 @@ relativo menor al 2% para los primeros modos.
   hasta 250 Hz).
 - Visualización 3D interactiva del mapa de presión (azul = mínimo,
   blanco = nodo/cancelación, rojo = máximo) con isocurvas, por modo.
+- **Plano de corte interactivo** (móvil y rotable, arrastrándolo con el
+  mouse) que corta la malla volumétrica para inspeccionar la distribución
+  de presión en el interior de la sala, no solo en las paredes.
 - Exportación de la tabla de frecuencias a `.txt`.
 - Generación automática de un reporte PDF con la tabla de frecuencias y
   una imagen 3D del mapa de presión de **cada** modo calculado, pensado
@@ -60,7 +63,6 @@ relativo menor al 2% para los primeros modos.
 ### Todavía no incluido
 
 - Reproductor de tono puro por modo.
-- Herramienta de "Contornos" para ocultar caras e inspeccionar el interior.
 - Cálculo de frecuencia de Schroeder y hoja de análisis según criterio de
   Bonello.
 - Importación directa de `.dwg`/`.dxf`.
@@ -101,8 +103,11 @@ Al abrir la aplicación:
    **Calcular**.
 4. Seleccionar cualquier fila de la tabla de resultados para visualizar el
    mapa de presión de ese modo en el panel 3D (rotar/zoom con el mouse).
-5. **Exportar tabla** guarda las frecuencias en un `.txt`.
-6. **Generar reporte** produce un PDF con la tabla y una imagen 3D por cada
+5. Activar **"Plano de corte interactivo (ver interior)"** para cortar la
+   sala con un plano que se puede mover y rotar arrastrándolo con el mouse,
+   y así inspeccionar la presión en el interior del volumen.
+6. **Exportar tabla** guarda las frecuencias en un `.txt`.
+7. **Generar reporte** produce un PDF con la tabla y una imagen 3D por cada
    modo calculado.
 
 ## Tests
