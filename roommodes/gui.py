@@ -336,15 +336,58 @@ class MainWindow(QMainWindow):
         )
         self._render_geometry_preview()
 
+    def _add_origin_axes(self):
+        """Draw the STL's coordinate-system origin (0,0,0) and X/Y/Z axes."""
+        axes_actor = self.plotter.add_axes_at_origin(
+            x_color="red", y_color="green", z_color="blue", line_width=2
+        )
+        if self.grid is not None:
+            bounds = self.grid.bounds
+            diag = (
+                (bounds[1] - bounds[0]) ** 2
+                + (bounds[3] - bounds[2]) ** 2
+                + (bounds[5] - bounds[4]) ** 2
+            ) ** 0.5
+            length = max(diag * 0.2, 1e-3)
+            axes_actor.SetTotalLength(length, length, length)
+
+    def _update_clip_plane_text(self, normal, origin):
+        self.plotter.add_text(
+            "Plano de corte  "
+            f"origen=({origin[0]:.2f}, {origin[1]:.2f}, {origin[2]:.2f}) m   "
+            f"normal=({normal[0]:.2f}, {normal[1]:.2f}, {normal[2]:.2f})",
+            position="lower_left",
+            font_size=10,
+            color="black",
+            name="clip_plane_coords",
+        )
+
+    def _add_interactive_clip(self, grid, **mesh_kwargs):
+        """Add a movable/rotatable plane that clips `grid`, with live
+        on-screen coordinates (origin + normal) of the plane."""
+        bounds = grid.bounds
+        initial_origin = grid.center
+
+        def callback(plane_normal, plane_origin):
+            clipped = grid.clip(normal=plane_normal, origin=plane_origin, crinkle=False)
+            self.plotter.add_mesh(clipped, name="clip_plane_result", **mesh_kwargs)
+            self._update_clip_plane_text(plane_normal, plane_origin)
+
+        self.plotter.add_plane_widget(
+            callback,
+            normal="x",
+            origin=initial_origin,
+            bounds=bounds,
+            interaction_event="always",
+        )
+
     def _render_geometry_preview(self):
         self.plotter.clear_plane_widgets()
         self.plotter.clear()
+        self._add_origin_axes()
         if self.clip_plane_check.isChecked():
-            self.plotter.add_mesh_clip_plane(
-                self.grid,
-                color="lightgray",
-                show_edges=True,
-                crinkle=False,
+            self._add_interactive_clip(
+                self.grid, color="lightgray", show_edges=True
             )
         else:
             surface = self.grid.extract_surface(algorithm="dataset_surface")
@@ -409,17 +452,17 @@ class MainWindow(QMainWindow):
         self._current_mode = mode
         self.plotter.clear_plane_widgets()
         self.plotter.clear()
+        self._add_origin_axes()
         grid = self.grid.copy()
         grid.point_data["pressure"] = normalized_pressure(mode)
 
         if self.clip_plane_check.isChecked():
-            self.plotter.add_mesh_clip_plane(
+            self._add_interactive_clip(
                 grid,
                 scalars="pressure",
                 cmap=PRESSURE_CMAP,
                 clim=(-1.0, 1.0),
                 show_scalar_bar=True,
-                crinkle=False,
             )
         else:
             surface = grid.extract_surface(algorithm="dataset_surface")

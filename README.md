@@ -53,7 +53,9 @@ relativo menor al 2% para los primeros modos.
   blanco = nodo/cancelación, rojo = máximo) con isocurvas, por modo.
 - **Plano de corte interactivo** (móvil y rotable, arrastrándolo con el
   mouse) que corta la malla volumétrica para inspeccionar la distribución
-  de presión en el interior de la sala, no solo en las paredes.
+  de presión en el interior de la sala, no solo en las paredes. Muestra en
+  pantalla, en tiempo real, el origen y la normal del plano, junto con los
+  ejes de coordenadas (X/Y/Z) en el origen del modelo importado.
 - Exportación de la tabla de frecuencias a `.txt`.
 - Generación automática de un reporte PDF con la tabla de frecuencias y
   una imagen 3D del mapa de presión de **cada** modo calculado, pensado
