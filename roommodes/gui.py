@@ -350,6 +350,15 @@ class MainWindow(QMainWindow):
             ) ** 0.5
             length = max(diag * 0.2, 1e-3)
             axes_actor.SetTotalLength(length, length, length)
+        # The default caption size (25% x 10% of the viewport) makes the
+        # X/Y/Z letters huge; shrink them to a small, readable label.
+        for caption in (
+            axes_actor.GetXAxisCaptionActor2D(),
+            axes_actor.GetYAxisCaptionActor2D(),
+            axes_actor.GetZAxisCaptionActor2D(),
+        ):
+            caption.SetWidth(0.025)
+            caption.SetHeight(0.025)
 
     def _update_clip_plane_text(self, normal, origin):
         self.plotter.add_text(
