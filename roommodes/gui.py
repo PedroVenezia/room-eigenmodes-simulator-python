@@ -46,7 +46,13 @@ from .export import export_table_txt
 from .geometry import GeometryError, VolumeMesh, load_stl_and_mesh
 from .report import ReportMetadata, generate_report
 from .solver import SPEED_OF_SOUND_DEFAULT, ModeResult, SolveResult, solve_eigenmodes
-from .visualize import PRESSURE_CMAP, build_grid, normalized_pressure
+from .visualize import (
+    PRESSURE_CMAP,
+    SPL_MAX_DB,
+    SPL_MIN_DB,
+    build_grid,
+    relative_spl_db,
+)
 
 MESH_RESOLUTION_FACTORS = {
     "Baja": 1.8,
@@ -182,6 +188,8 @@ class MainWindow(QMainWindow):
         self.grid = None
         self.current_path: str | None = None
         self._current_mode: ModeResult | None = None
+        self._clip_plane_origin: np.ndarray | None = None
+        self._clip_plane_normal: np.ndarray | None = None
 
         self._build_ui()
         self.statusBar().showMessage("Listo. Importe un modelo para comenzar.")
@@ -324,6 +332,8 @@ class MainWindow(QMainWindow):
     def on_mesh_ready(self, mesh: VolumeMesh):
         self.mesh = mesh
         self.grid = build_grid(mesh)
+        self._clip_plane_origin = None
+        self._clip_plane_normal = None
         self.result = None
         self._current_mode = None
         self.table.setRowCount(0)
@@ -375,16 +385,27 @@ class MainWindow(QMainWindow):
         """Add a movable/rotatable plane that clips `grid`, with live
         on-screen coordinates (origin + normal) of the plane."""
         bounds = grid.bounds
-        initial_origin = grid.center
+        initial_origin = (
+            grid.center
+            if self._clip_plane_origin is None
+            else self._clip_plane_origin.copy()
+        )
+        initial_normal = (
+            "x"
+            if self._clip_plane_normal is None
+            else self._clip_plane_normal.copy()
+        )
 
         def callback(plane_normal, plane_origin):
+            self._clip_plane_normal = np.asarray(plane_normal, dtype=float).copy()
+            self._clip_plane_origin = np.asarray(plane_origin, dtype=float).copy()
             clipped = grid.clip(normal=plane_normal, origin=plane_origin, crinkle=False)
             self.plotter.add_mesh(clipped, name="clip_plane_result", **mesh_kwargs)
             self._update_clip_plane_text(plane_normal, plane_origin)
 
         self.plotter.add_plane_widget(
             callback,
-            normal="x",
+            normal=initial_normal,
             origin=initial_origin,
             bounds=bounds,
             interaction_event="always",
@@ -463,27 +484,29 @@ class MainWindow(QMainWindow):
         self.plotter.clear()
         self._add_origin_axes()
         grid = self.grid.copy()
-        grid.point_data["pressure"] = normalized_pressure(mode)
+        grid.point_data["spl_db"] = relative_spl_db(mode)
 
         if self.clip_plane_check.isChecked():
             self._add_interactive_clip(
                 grid,
-                scalars="pressure",
+                scalars="spl_db",
                 cmap=PRESSURE_CMAP,
-                clim=(-1.0, 1.0),
+                clim=(SPL_MIN_DB, SPL_MAX_DB),
                 show_scalar_bar=True,
+                scalar_bar_args={"title": "SPL relativo (dB)"},
             )
         else:
             surface = grid.extract_surface(algorithm="dataset_surface")
             self.plotter.add_mesh(
                 surface,
-                scalars="pressure",
+                scalars="spl_db",
                 cmap=PRESSURE_CMAP,
-                clim=(-1.0, 1.0),
+                clim=(SPL_MIN_DB, SPL_MAX_DB),
                 show_scalar_bar=True,
+                scalar_bar_args={"title": "SPL relativo (dB)"},
             )
             try:
-                contours = surface.contour(isosurfaces=20, scalars="pressure")
+                contours = surface.contour(isosurfaces=20, scalars="spl_db")
                 if contours.n_points:
                     self.plotter.add_mesh(contours, color="black", line_width=1.0)
             except ValueError:

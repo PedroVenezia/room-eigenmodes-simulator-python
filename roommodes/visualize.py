@@ -1,9 +1,7 @@
 """3D visualization of room modes using PyVista/VTK.
 
-Produces the same qualitative representation as the original COMSOL
-application: a colour map of the modal pressure field (blue = minimum,
-white = node/cancellation, red = maximum) over the room's boundary
-surfaces, with optional isocurve (contour) overlays.
+Displays the magnitude of the normalized RMS modal pressure on a
+relative dB scale over the room's boundary surfaces.
 """
 from __future__ import annotations
 
@@ -13,7 +11,10 @@ import pyvista as pv
 from .geometry import VolumeMesh
 from .solver import ModeResult
 
-PRESSURE_CMAP = "coolwarm"
+PRESSURE_CMAP = "jet"
+SPL_REFERENCE_PRESSURE_PA_RMS = 20e-6
+SPL_MAX_DB = 94.0
+SPL_MIN_DB = 40.0
 
 
 def build_grid(mesh: VolumeMesh) -> pv.UnstructuredGrid:
@@ -26,18 +27,28 @@ def build_grid(mesh: VolumeMesh) -> pv.UnstructuredGrid:
     return pv.UnstructuredGrid(connectivity, cell_types, mesh.points)
 
 
-def normalized_pressure(mode: ModeResult) -> np.ndarray:
-    """Scale a mode's eigenvector so its max absolute value is 1.
+def relative_spl_db(mode: ModeResult) -> np.ndarray:
+    """Convert normalized RMS modal pressure to a relative dB scale.
 
-    Eigenvectors are only defined up to an arbitrary scale/sign; this
-    makes the colour scale (-1..1) consistent and comparable to the
-    normalized pressure display used by the original application.
+    The eigenvector has no physical amplitude, so its maximum is
+    conventionally anchored at 94 dB and values are floored at 40 dB.
+    This is a relative display, not calibrated SPL.
     """
-    p = mode.pressure
-    max_abs = np.max(np.abs(p))
-    if max_abs > 0:
-        p = p / max_abs
-    return p
+    pressure = np.abs(mode.pressure)
+    max_pressure = np.max(pressure)
+    if max_pressure == 0:
+        return np.full_like(pressure, SPL_MIN_DB, dtype=float)
+
+    reference_pressure = (
+        SPL_REFERENCE_PRESSURE_PA_RMS * 10 ** (SPL_MAX_DB / 20)
+    )
+    rms_pressure = pressure / max_pressure * reference_pressure
+    rms_floor = SPL_REFERENCE_PRESSURE_PA_RMS * 10 ** (SPL_MIN_DB / 20)
+    return np.clip(
+        20 * np.log10(np.maximum(rms_pressure, rms_floor) / SPL_REFERENCE_PRESSURE_PA_RMS),
+        SPL_MIN_DB,
+        SPL_MAX_DB,
+    )
 
 
 def render_mode_image(
@@ -52,24 +63,24 @@ def render_mode_image(
 ) -> str:
     """Render a single mode to a PNG image and return its path."""
     grid = grid.copy()
-    grid.point_data["pressure"] = normalized_pressure(mode)
+    grid.point_data["spl_db"] = relative_spl_db(mode)
     surface = grid.extract_surface(pass_pointid=False, pass_cellid=False, algorithm="dataset_surface")
 
     plotter = pv.Plotter(off_screen=True, window_size=list(window_size))
     plotter.set_background("white")
     plotter.add_mesh(
         surface,
-        scalars="pressure",
+        scalars="spl_db",
         cmap=PRESSURE_CMAP,
-        clim=(-1.0, 1.0),
+        clim=(SPL_MIN_DB, SPL_MAX_DB),
         show_scalar_bar=True,
-        scalar_bar_args={"title": "Presion (rel.)", "color": "black"},
+        scalar_bar_args={"title": "SPL relativo (dB)", "color": "black"},
         smooth_shading=True,
     )
     if show_contours:
         try:
             contours = surface.contour(
-                isosurfaces=n_contours, scalars="pressure"
+                isosurfaces=n_contours, scalars="spl_db"
             )
             if contours.n_points:
                 plotter.add_mesh(contours, color="black", line_width=1.0)

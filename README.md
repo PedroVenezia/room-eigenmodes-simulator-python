@@ -49,8 +49,10 @@ relativo menor al 2% para los primeros modos.
 - Cálculo de las autofrecuencias de la sala: por cantidad mínima de modos,
   o bien **todos los modos hasta una frecuencia de corte** (por ejemplo,
   hasta 250 Hz).
-- Visualización 3D interactiva del mapa de presión (azul = mínimo,
-  blanco = nodo/cancelación, rojo = máximo) con isocurvas, por modo.
+- Visualización 3D interactiva de la magnitud RMS de presión como SPL
+  relativo (máximo 94 dB, mínimo 40 dB) con isocurvas, por modo. Como los
+  modos propios no tienen una amplitud física definida, no es un SPL
+  absoluto calibrado.
 - **Plano de corte interactivo** (móvil y rotable, arrastrándolo con el
   mouse) que corta la malla volumétrica para inspeccionar la distribución
   de presión en el interior de la sala, no solo en las paredes. Muestra en
