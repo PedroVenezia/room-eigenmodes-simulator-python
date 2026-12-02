@@ -114,6 +114,18 @@ Al abrir la aplicación:
 7. **Generar reporte** produce un PDF con la tabla y una imagen 3D por cada
    modo calculado.
 
+## Modelos de ejemplo
+
+La carpeta [examples/](examples) incluye algunos modelos `.stl` listos para
+importar y probar la aplicación:
+
+| Archivo | Descripción |
+|---|---|
+| `paralelepipedo_2.6x3.2x2.0.stl` | Sala rectangular regular de 2.6 x 3.2 x 2.0 m. |
+| `esfera.stl` | Esfera de radio 5.184 m. Sirve para validar el solver contra la fórmula analítica de la cavidad esférica rígida (el primer modo, triple degenerado, da ≈22 Hz tanto en el cálculo como en la fórmula cerrada). |
+| `esferoide.stl` | Esferoide (elipsoide) de proporciones irregulares, para probar el mallado sobre superficies curvas no triviales. |
+| `nagualito_cascaron.stl` | Cáscara (envolvente) de una sala real, modelada en SketchUp. |
+
 ## Tests
 
 ```bash
@@ -148,6 +160,8 @@ roommodes/
   gui.py                    Interfaz gráfica (PySide6 + PyVista)
 tests/
   test_box_validation.py    Validación contra la fórmula analítica
+examples/
+  *.stl                     Modelos de ejemplo (ver sección de arriba)
 ```
 
 ## Licencia
