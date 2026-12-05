@@ -43,7 +43,12 @@ from PySide6.QtWidgets import (
 from pyvistaqt import QtInteractor
 
 from .export import export_table_txt
-from .geometry import GeometryError, VolumeMesh, load_stl_and_mesh
+from .geometry import (
+    UNIT_SCALES,
+    GeometryError,
+    VolumeMesh,
+    load_stl_and_mesh,
+)
 from .report import ReportMetadata, generate_report
 from .solver import SPEED_OF_SOUND_DEFAULT, ModeResult, SolveResult, solve_eigenmodes
 from .visualize import (
@@ -68,14 +73,17 @@ class MeshWorker(QThread):
     finished_ok = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, path: str, mesh_size: float | None):
+    def __init__(self, path: str, mesh_size: float | None, unit_scale: float | None = None):
         super().__init__()
         self.path = path
         self.mesh_size = mesh_size
+        self.unit_scale = unit_scale
 
     def run(self):
         try:
-            mesh = load_stl_and_mesh(self.path, mesh_size=self.mesh_size)
+            mesh = load_stl_and_mesh(
+                self.path, mesh_size=self.mesh_size, unit_scale=self.unit_scale
+            )
             self.finished_ok.emit(mesh)
         except GeometryError as exc:
             self.failed.emit(str(exc))
@@ -222,6 +230,14 @@ class MainWindow(QMainWindow):
         res_row = QFormLayout()
         res_row.addRow("Resolucion de malla", self.resolution_combo)
         import_layout.addLayout(res_row)
+
+        self.unit_combo = QComboBox()
+        self.unit_combo.addItem("Automático (detectar)")
+        self.unit_combo.addItems(list(UNIT_SCALES.keys()))
+        self.unit_combo.setCurrentIndex(0)
+        unit_row = QFormLayout()
+        unit_row.addRow("Unidades del modelo", self.unit_combo)
+        import_layout.addLayout(unit_row)
         controls_layout.addWidget(import_group)
 
         calc_group = QGroupBox("Calcular")
@@ -308,7 +324,9 @@ class MainWindow(QMainWindow):
         self.import_button.setEnabled(False)
 
         factor = MESH_RESOLUTION_FACTORS[self.resolution_combo.currentText()]
-        self._mesh_worker = MeshWorker(path, None)
+        unit_label = self.unit_combo.currentText()
+        self._unit_scale = UNIT_SCALES.get(unit_label)  # None if "Automático"
+        self._mesh_worker = MeshWorker(path, None, self._unit_scale)
         self._mesh_scale_factor = factor
         self._mesh_worker.finished_ok.connect(self._on_mesh_ready_auto)
         self._mesh_worker.failed.connect(self.on_mesh_failed)
@@ -324,7 +342,9 @@ class MainWindow(QMainWindow):
 
         bbox_diag = np.linalg.norm(mesh.points.max(axis=0) - mesh.points.min(axis=0))
         auto_size = bbox_diag / 40.0
-        self._mesh_worker2 = MeshWorker(self.current_path, auto_size * factor)
+        self._mesh_worker2 = MeshWorker(
+            self.current_path, auto_size * factor, self._unit_scale
+        )
         self._mesh_worker2.finished_ok.connect(self.on_mesh_ready)
         self._mesh_worker2.failed.connect(self.on_mesh_failed)
         self._mesh_worker2.start()
@@ -344,6 +364,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             f"Malla generada: {mesh.n_nodes} nodos, {mesh.n_tets} tetraedros."
         )
+        if mesh.unit_warning:
+            QMessageBox.warning(self, "Posible problema de unidades", mesh.unit_warning)
         self._render_geometry_preview()
 
     def _add_origin_axes(self):
@@ -462,6 +484,18 @@ class MainWindow(QMainWindow):
         )
         if result.modes:
             self.table.selectRow(0)
+        else:
+            QMessageBox.warning(
+                self,
+                "No se encontraron modos",
+                "Se calcularon 0 modos en el rango de frecuencia indicado.\n\n"
+                "Causas comunes:\n"
+                "- Las unidades del modelo no son metros (revise el aviso de "
+                "unidades al importar, o elija manualmente la unidad correcta).\n"
+                "- El rango 'Calcular desde (Hz)' / 'hasta (Hz)' no contiene "
+                "ningun modo de esta sala (pruebe bajar el minimo o subir el "
+                "maximo).",
+            )
 
     def on_solve_failed(self, message: str):
         self.calculate_button.setEnabled(True)

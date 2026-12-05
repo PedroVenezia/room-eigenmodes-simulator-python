@@ -146,6 +146,21 @@ modelo falla al importarse, revisar en SketchUp que todas las caras estén
 agrupadas en un único sólido cerrado (clic derecho > Entity Information
 debe mostrar un volumen, no "undefined").
 
+## Unidades del modelo
+
+Esta app asume que el modelo está en **metros**. SketchUp permite modelar
+en cualquier unidad (Ventana > Información del modelo > Unidades), y un
+archivo exportado en milímetros o pulgadas sin darse cuenta produce
+autofrecuencias erróneas (típicamente aparecen como "se calcularon 0
+modos", ya que las frecuencias quedan muy por debajo del mínimo
+configurado).
+
+Al importar, la app detecta automáticamente si el tamaño del modelo no es
+plausible para una sala (por ejemplo, miles de "metros" de lado) y aplica
+el factor de conversión correspondiente, avisando con un mensaje. Si la
+detección automática no es correcta, se puede elegir manualmente la
+unidad desde el desplegable **"Unidades del modelo"** antes de importar.
+
 ## Estructura del proyecto
 
 ```
